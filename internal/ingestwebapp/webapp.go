@@ -2,10 +2,14 @@ package ingestwebapp
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 
 	"github.com/Kaese72/device-store/eventmodels"
 	"github.com/Kaese72/device-store/ingestmodels"
+	"github.com/Kaese72/device-store/internal/logging"
 	"github.com/Kaese72/device-store/internal/persistence"
+	"github.com/danielgtaylor/huma/v2"
 )
 
 type webApp struct {
@@ -53,9 +57,28 @@ func (app webApp) PostGroup(ctx context.Context, input *struct {
 }) (*struct{}, error) {
 	group := input.Body
 	group.AdapterId = ctx.Value(adapterIDContextKey{}).(int)
-	err := app.persistence.PostGroup(ctx, group)
+	unmapped, err := app.persistence.PostGroup(ctx, group)
 	if err != nil {
 		return nil, err
+	}
+	if len(unmapped) != 0 {
+		// The group and every mappable membership have already been
+		// committed. 424 tells the adapter that the membership depends on
+		// devices the store does not know yet (typically not ingested yet).
+		logging.Warn("Group posted with device bridge identifiers that could not be mapped", ctx, map[string]interface{}{
+			"adapter-id":                  group.AdapterId,
+			"group-bridge-identifier":     group.BridgeIdentifier,
+			"unmapped-bridge-identifiers": unmapped,
+		})
+		details := make([]error, 0, len(unmapped))
+		for _, bridgeIdentifier := range unmapped {
+			details = append(details, &huma.ErrorDetail{
+				Message:  "no device with this bridge identifier exists for this adapter",
+				Location: "body.device-bridge-identifiers",
+				Value:    bridgeIdentifier,
+			})
+		}
+		return nil, huma.NewError(http.StatusFailedDependency, fmt.Sprintf("group %q updated, but %d device bridge identifier(s) could not be mapped", group.BridgeIdentifier, len(unmapped)), details...)
 	}
 	return &struct{}{}, nil
 }

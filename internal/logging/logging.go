@@ -15,6 +15,10 @@ func Info(msg string, ctx context.Context, data ...map[string]interface{}) {
 	liblogger.Info(msg, append(data, traceFields(ctx))...)
 }
 
+func Warn(msg string, ctx context.Context, data ...map[string]interface{}) {
+	liblogger.Warn(msg, append(data, traceFields(ctx))...)
+}
+
 func Error(msg string, ctx context.Context, data ...map[string]interface{}) {
 	liblogger.Error(msg, append(data, traceFields(ctx))...)
 }

@@ -803,20 +803,71 @@ func levenshteinDistance(a, b []rune) int {
 	return prev[len(b)]
 }
 
-func (persistence mariadbPersistence) PostGroup(ctx context.Context, group ingestmodels.IngestGroup) error {
+func (persistence mariadbPersistence) PostGroup(ctx context.Context, group ingestmodels.IngestGroup) ([]string, error) {
 	tx, err := persistence.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
-	err = postGroupTx(ctx, group, tx)
+	unmapped, err := postGroupTx(ctx, group, tx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return unmapped, nil
 }
 
-func postGroupTx(ctx context.Context, group ingestmodels.IngestGroup, tx queryAble) error {
+// resolveDeviceBridgeIdentifiersTx maps an adapter's device bridge identifiers
+// to store device IDs. Matching is scoped to adapterId, since bridge
+// identifiers are only unique per adapter. Identifiers with no matching device
+// come back as unmapped, in input order with duplicates removed.
+func resolveDeviceBridgeIdentifiersTx(ctx context.Context, adapterId int, bridgeIdentifiers []string, tx queryAble) (deviceIds []int, unmapped []string, err error) {
+	deviceIds = []int{}
+	unmapped = []string{}
+	unique := []string{}
+	for _, bridgeIdentifier := range bridgeIdentifiers {
+		if !slices.Contains(unique, bridgeIdentifier) {
+			unique = append(unique, bridgeIdentifier)
+		}
+	}
+	if len(unique) == 0 {
+		return deviceIds, unmapped, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(unique)), ",")
+	args := []any{adapterId}
+	for _, bridgeIdentifier := range unique {
+		args = append(args, bridgeIdentifier)
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id, bridgeIdentifier FROM devices WHERE adapterId = ? AND bridgeIdentifier IN (`+placeholders+`)`, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	found := map[string]int{}
+	for rows.Next() {
+		var id int
+		var bridgeIdentifier string
+		if err := rows.Scan(&id, &bridgeIdentifier); err != nil {
+			return nil, nil, err
+		}
+		found[bridgeIdentifier] = id
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	for _, bridgeIdentifier := range unique {
+		if id, ok := found[bridgeIdentifier]; ok {
+			deviceIds = append(deviceIds, id)
+		} else {
+			unmapped = append(unmapped, bridgeIdentifier)
+		}
+	}
+	return deviceIds, unmapped, nil
+}
+
+func postGroupTx(ctx context.Context, group ingestmodels.IngestGroup, tx queryAble) ([]string, error) {
 	foundGroups, _, err := getGroupsTx(ctx, []libquery.Filter{
 		{
 			Field:    "bridge-identifier",
@@ -830,59 +881,65 @@ func postGroupTx(ctx context.Context, group ingestmodels.IngestGroup, tx queryAb
 		},
 	}, nil, libquery.Pagination{}, tx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var groupId int
 	deviceIdsInGroup := []int{}
 	if len(foundGroups) == 0 {
 		result := tx.QueryRowContext(ctx, `INSERT INTO groups (bridgeIdentifier, adapterId, name) VALUES (?, ?, ?) RETURNING id`, group.BridgeIdentifier, group.AdapterId, group.Name)
 		if result == nil {
-			return fmt.Errorf("failed to insert group: QueryRowContext returned nil")
+			return nil, fmt.Errorf("failed to insert group: QueryRowContext returned nil")
 		}
 		err := result.Scan(&groupId)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	} else {
 		groupId = foundGroups[0].ID
 		deviceIdsInGroup = foundGroups[0].DeviceIds
 		_, err := tx.ExecContext(ctx, `UPDATE groups SET name = ? WHERE id = ?`, group.Name, groupId)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	// Update capabilities
 	for _, capability := range group.Capabilities {
 		argumentsJsonSchema, err := json.Marshal(capability.ArgumentSpecs)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO groupCapabilities (groupId, name, argumentJsonSchema, updated) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE argumentJsonSchema = VALUES(argumentJsonSchema), updated = NOW()`, groupId, capability.Name, argumentsJsonSchema)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	// Update deviceIds
-	// // Add missing deviceIds
-	for _, deviceId := range group.DeviceIds {
+	// Sync membership. Only devices that could be mapped are members; the
+	// unmapped identifiers are reported back to the caller, never stored.
+	// Membership is informational and must never drive triggering.
+	desiredDeviceIds, unmapped, err := resolveDeviceBridgeIdentifiersTx(ctx, group.AdapterId, group.DeviceBridgeIdentifiers, tx)
+	if err != nil {
+		return nil, err
+	}
+	// // Add missing devices
+	for _, deviceId := range desiredDeviceIds {
 		if slices.Contains(deviceIdsInGroup, deviceId) {
 			continue
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO groupDevices (groupId, deviceId) VALUES (?, ?)`, groupId, deviceId)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	// // Remove deviceIds that are not in the new list
+	// // Remove devices that are not in the new list
 	for _, deviceId := range deviceIdsInGroup {
-		if !slices.Contains(group.DeviceIds, deviceId) {
+		if !slices.Contains(desiredDeviceIds, deviceId) {
 			_, err = tx.ExecContext(ctx, `DELETE FROM groupDevices WHERE groupId = ? AND deviceId = ?`, groupId, deviceId)
 			if err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
-	return nil
+	return unmapped, nil
 }
 
 func (persistence mariadbPersistence) WriteCapabilityTriggerAudit(ctx context.Context, deviceId int, capabilityName string, success bool, errorMessage *string, arguments string) error {

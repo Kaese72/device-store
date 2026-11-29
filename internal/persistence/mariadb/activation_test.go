@@ -56,7 +56,7 @@ func TestGetGroupCapabilityForActivation(t *testing.T) {
 	persistence := setupTestDB(t)
 	ctx := context.Background()
 
-	err := persistence.PostGroup(ctx, ingestmodels.IngestGroup{
+	_, err := persistence.PostGroup(ctx, ingestmodels.IngestGroup{
 		Name:             "activate",
 		BridgeIdentifier: "bridge-1",
 		AdapterId:        1,

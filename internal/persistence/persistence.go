@@ -46,5 +46,9 @@ type IngestPersistenceDB interface {
 	// PostDevice updates a device and returns the stuff that has been changed
 	PostDevice(context.Context, ingestmodels.IngestDevice) (int, []ingestmodels.IngestAttribute, error)
 	//// Groups
-	PostGroup(context.Context, ingestmodels.IngestGroup) error
+	// PostGroup upserts a group and syncs its membership from
+	// DeviceBridgeIdentifiers. Identifiers that match no device of the same
+	// adapter are left out of the membership and returned as unmapped; the
+	// rest of the update is still committed.
+	PostGroup(context.Context, ingestmodels.IngestGroup) (unmapped []string, err error)
 }
