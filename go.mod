@@ -1,5 +1,9 @@
 module github.com/Kaese72/device-store
 
+// Go version: keep in sync with the golang builder image in Dockerfile and
+// setup-go in .github/workflows/build-development.yml and
+// build-tagged-master.yml. Modules importing device-store (sdup-lib,
+// sdup-converter-hue, sdup-converter-dirigera) inherit this as a minimum.
 go 1.26.0
 
 require (
