@@ -15,6 +15,7 @@ import (
 	"github.com/Kaese72/device-store/internal/logging"
 	"github.com/Kaese72/device-store/internal/persistence/mariadb"
 	"github.com/Kaese72/device-store/internal/restwebapp"
+	"github.com/Kaese72/huemie-lib/health"
 	"github.com/Kaese72/huemie-lib/telemetry"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humamux"
@@ -38,6 +39,11 @@ func main() {
 		logging.Error(err.Error(), context.Background())
 		os.Exit(1)
 	}
+
+	// Probes on their own port: /livez never looks at MariaDB (a restart
+	// would not bring it back), /readyz does, so the pod leaves its Service
+	// while MariaDB is unreachable and returns once it is.
+	health.Serve(health.DefaultAddr, map[string]health.Check{"mariadb": dbPersistence.Ping})
 	eventsHandler, err := events.NewEventsConsumer(config.Loaded.Event)
 	if err != nil {
 		logging.Error(err.Error(), context.Background())

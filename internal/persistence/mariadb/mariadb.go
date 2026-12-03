@@ -40,6 +40,11 @@ func NewMariadbPersistence(conf config.DatabaseConfig) (mariadbPersistence, erro
 	}, nil
 }
 
+// Ping checks that MariaDB is reachable, for the readiness probe.
+func (persistence mariadbPersistence) Ping(ctx context.Context) error {
+	return persistence.db.PingContext(ctx)
+}
+
 // deviceIdEqualsOperator validates that the value is a plain integer before
 // building an "id = ?" fragment, since the devices.id column expects one
 // (query.EqualsOperator doesn't validate the value's shape at all).
