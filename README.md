@@ -9,7 +9,7 @@ audits) accept a single `filters` query parameter containing a JSON array of
 filter objects:
 
 ```
-GET /device-store/v0/devices?filters=[{"key":"bridge-identifier","op":"eq","value":"abc-123"}]
+GET /service/device-store/v0/devices?filters=[{"field":"bridgeIdentifier","operator":"eq","value":"abc-123"}]
 ```
 
 Each filter object has three fields:
@@ -61,7 +61,7 @@ unsupported operator on any other field.
 Example:
 
 ```
-GET /device-store/v0/devices?filters=[{"key":"attribute.active","op":"bool-eq","value":"true"},{"key":"attribute.color-ct","op":"numeric-aeq","value":"0.123"}]
+GET /service/device-store/v0/devices?filters=[{"key":"attribute.active","op":"bool-eq","value":"true"},{"key":"attribute.color-ct","op":"numeric-aeq","value":"0.123"}]
 ```
 
 Matching semantics for attribute filters:
@@ -74,15 +74,15 @@ Matching semantics for attribute filters:
 
 ### Attribute statistics
 
-`GET /device-store/v0/attributes/statistics` returns, for each attribute
+`GET /service/device-store/v0/attributes/statistics` returns, for each attribute
 name in use across all devices, how many devices store that attribute's
 value as each of the three possible types:
 
 ```
-GET /device-store/v0/attributes/statistics
+GET /service/device-store/v0/attributes/statistics
 [
-  {"name": "active", "n-boolean": 12, "n-text": 0, "n-numeric": 0},
-  {"name": "color-ct", "n-boolean": 0, "n-text": 0, "n-numeric": 8}
+  {"name": "active", "nBoolean": 12, "nText": 0, "nNumeric": 0},
+  {"name": "color-ct", "nBoolean": 0, "nText": 0, "nNumeric": 8}
 ]
 ```
 

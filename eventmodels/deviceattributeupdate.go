@@ -4,13 +4,13 @@ import "time"
 
 type UpdatedAttribute struct {
 	Name    string   `json:"name"`
-	Boolean *bool    `json:"boolean-state,omitempty"`
-	Numeric *float32 `json:"numeric-state,omitempty"`
-	Text    *string  `json:"string-state,omitempty"`
+	Boolean *bool    `json:"booleanState,omitempty"`
+	Numeric *float32 `json:"numericState,omitempty"`
+	Text    *string  `json:"stringState,omitempty"`
 	Updated time.Time `json:"updated,omitempty"`
 }
 
 type DeviceAttributeUpdate struct {
-	DeviceID   int                `json:"device-id"`
+	DeviceID   int                `json:"deviceId"`
 	Attributes []UpdatedAttribute `json:"attributes"`
 }

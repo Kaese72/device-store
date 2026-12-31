@@ -74,7 +74,7 @@ func (app webApp) PostGroup(ctx context.Context, input *struct {
 		for _, bridgeIdentifier := range unmapped {
 			details = append(details, &huma.ErrorDetail{
 				Message:  "no device with this bridge identifier exists for this adapter",
-				Location: "body.device-bridge-identifiers",
+				Location: "body.deviceBridgeIdentifiers",
 				Value:    bridgeIdentifier,
 			})
 		}

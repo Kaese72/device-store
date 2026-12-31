@@ -247,7 +247,7 @@ func (app webApp) StreamDeviceUpdates(ctx context.Context, input *struct{}, send
 
 func (app webApp) TriggerDeviceCapability(ctx context.Context, input *struct {
 	StoreDeviceIdentifier int                              `path:"storeDeviceIdentifier" doc:"the ID of the device to trigger capability for"`
-	CapabilityID          string                           `path:"capabilityID" doc:"the capability to trigger"`
+	CapabilityID          string                           `path:"capabilityId" doc:"the capability to trigger"`
 	Body                  *restmodels.DeviceCapabilityArgs `body:""`
 }) (*struct{}, error) {
 	if err := requireDevicesModifyIfPresent(ctx); err != nil {
@@ -316,7 +316,7 @@ func (app webApp) DeleteGroup(ctx context.Context, input *struct {
 
 func (app webApp) TriggerGroupCapability(ctx context.Context, input *struct {
 	StoreGroupIdentifier int                              `path:"storeGroupIdentifier" doc:"the ID of the group to trigger capability for"`
-	CapabilityID         string                           `path:"capabilityID" doc:"the capability to trigger"`
+	CapabilityID         string                           `path:"capabilityId" doc:"the capability to trigger"`
 	Body                 *restmodels.DeviceCapabilityArgs `body:""`
 }) (*struct{}, error) {
 	if err := requireDevicesModifyIfPresent(ctx); err != nil {

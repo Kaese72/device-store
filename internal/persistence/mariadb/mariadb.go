@@ -77,9 +77,9 @@ func integerInOperator(column string) map[string]libquery.OperatorFunc {
 
 // deviceFilters defines what filters are available for the devices model
 var deviceFilters = map[string]libquery.FieldSpec{
-	"bridge-identifier": libquery.Merge(libquery.EqualsOperator("bridgeIdentifier")),
-	"id":                libquery.Merge(deviceIdEqualsOperator("id"), integerInOperator("id")),
-	"name":              libquery.Merge(libquery.TextOperators("name")),
+	"bridgeIdentifier": libquery.Merge(libquery.EqualsOperator("bridgeIdentifier")),
+	"id":               libquery.Merge(deviceIdEqualsOperator("id"), integerInOperator("id")),
+	"name":             libquery.Merge(libquery.TextOperators("name")),
 }
 
 // validateTimestamp validates that the valis is on the format 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'
@@ -139,7 +139,7 @@ type GetDevicesCapabilityIntermediate struct {
 			Min     *int    `json:"min,omitempty"`
 			Max     *int    `json:"max,omitempty"`
 		} `json:"text,omitempty"`
-	} `json:"argument-specs"`
+	} `json:"argumentSpecs"`
 }
 
 func (i GetDevicesCapabilityIntermediate) toRest() restmodels.DeviceCapability {
@@ -247,7 +247,7 @@ func (persistence mariadbPersistence) GetDevices(ctx context.Context, filters []
 		"adapterId",
 		"updated",
 		"(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(\"name\", name, \"boolean\", booleanValue, \"numeric\", numericValue, \"text\", textValue, \"updated\", DATE_FORMAT(updated, '%Y-%m-%dT%H:%i:%sZ'))), JSON_ARRAY()) FROM deviceAttributes WHERE deviceAttributes.deviceId = devices.id) as attributes",
-		"(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(\"name\", name, \"argument-specs\", argumentJsonSchema, \"updated\", DATE_FORMAT(updated, '%Y-%m-%dT%H:%i:%sZ'))), JSON_ARRAY()) FROM deviceCapabilities WHERE deviceId = devices.id) as capabilities",
+		"(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(\"name\", name, \"argumentSpecs\", argumentJsonSchema, \"updated\", DATE_FORMAT(updated, '%Y-%m-%dT%H:%i:%sZ'))), JSON_ARRAY()) FROM deviceCapabilities WHERE deviceId = devices.id) as capabilities",
 		"(SELECT COALESCE(JSON_ARRAYAGG(groupId), JSON_ARRAY()) FROM groupDevices WHERE deviceId = devices.id) as groupIds",
 		"(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(\"name\", name)), JSON_ARRAY()) FROM deviceTriggers WHERE deviceTriggers.deviceId = devices.id) as triggers",
 	}
@@ -628,10 +628,10 @@ func (persistence mariadbPersistence) GetDeviceCapabilityForActivation(ctx conte
 // which also offers "in") - this preserves today's behavior pending a
 // decision on whether the asymmetry is intentional or an oversight.
 var groupFilters = map[string]libquery.FieldSpec{
-	"bridge-identifier": libquery.Merge(libquery.EqualsOperator("bridgeIdentifier")),
-	"id":                libquery.Merge(deviceIdEqualsOperator("id")),
-	"adapter-id":        libquery.Merge(libquery.EqualsOperator("adapterId")),
-	"name":              libquery.Merge(libquery.TextOperators("name")),
+	"bridgeIdentifier": libquery.Merge(libquery.EqualsOperator("bridgeIdentifier")),
+	"id":               libquery.Merge(deviceIdEqualsOperator("id")),
+	"adapterId":        libquery.Merge(libquery.EqualsOperator("adapterId")),
+	"name":             libquery.Merge(libquery.TextOperators("name")),
 }
 
 // groupSortFields are the fields "sort" may reference for GetGroups.
@@ -648,7 +648,7 @@ func getGroupsTx(ctx context.Context, filters []libquery.Filter, sorts []libquer
 		"adapterId",
 		"name",
 		"updated",
-		"(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(\"name\", name, \"argument-specs\", argumentJsonSchema, \"updated\", DATE_FORMAT(updated, '%Y-%m-%dT%H:%i:%sZ'))), JSON_ARRAY()) FROM groupCapabilities WHERE groupId = groups.id) as capabilities",
+		"(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(\"name\", name, \"argumentSpecs\", argumentJsonSchema, \"updated\", DATE_FORMAT(updated, '%Y-%m-%dT%H:%i:%sZ'))), JSON_ARRAY()) FROM groupCapabilities WHERE groupId = groups.id) as capabilities",
 		"(SELECT COALESCE(JSON_ARRAYAGG(deviceId), JSON_ARRAY()) FROM groupDevices WHERE groupId = groups.id) as deviceIds",
 	}
 	query := `SELECT ` + strings.Join(fields, ",") + ` FROM groups`
@@ -875,12 +875,12 @@ func resolveDeviceBridgeIdentifiersTx(ctx context.Context, adapterId int, bridge
 func postGroupTx(ctx context.Context, group ingestmodels.IngestGroup, tx queryAble) ([]string, error) {
 	foundGroups, _, err := getGroupsTx(ctx, []libquery.Filter{
 		{
-			Field:    "bridge-identifier",
+			Field:    "bridgeIdentifier",
 			Operator: "eq",
 			Value:    group.BridgeIdentifier,
 		},
 		{
-			Field:    "adapter-id",
+			Field:    "adapterId",
 			Operator: "eq",
 			Value:    fmt.Sprintf("%d", group.AdapterId),
 		},

@@ -5,9 +5,9 @@ import "time"
 type Group struct {
 	ID               int               `json:"id"`
 	Name             string            `json:"name"`
-	AdapterId        int               `json:"adapter-id"`
-	BridgeIdentifier string            `json:"bridge-identifier"`
+	AdapterId        int               `json:"adapterId"`
+	BridgeIdentifier string            `json:"bridgeIdentifier"`
 	Updated          time.Time         `json:"updated"`
 	Capabilities     []GroupCapability `json:"capabilities"`
-	DeviceIds        []int             `json:"device-ids"`
+	DeviceIds        []int             `json:"deviceIds"`
 }

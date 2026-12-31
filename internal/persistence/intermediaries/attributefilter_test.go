@@ -10,7 +10,7 @@ func TestSplitAttributeFilters(t *testing.T) {
 	filters := []query.Filter{
 		{Field: "id", Operator: "eq", Value: "1"},
 		{Field: "attribute.active", Operator: "bool-eq", Value: "true"},
-		{Field: "bridge-identifier", Operator: "eq", Value: "abc"},
+		{Field: "bridgeIdentifier", Operator: "eq", Value: "abc"},
 		{Field: "attribute.color-ct", Operator: "numeric-aeq", Value: "0.123"},
 	}
 	attributeFilters, otherFilters := SplitAttributeFilters(filters)
@@ -23,7 +23,7 @@ func TestSplitAttributeFilters(t *testing.T) {
 	if attributeFilters[0].Field != "attribute.active" || attributeFilters[1].Field != "attribute.color-ct" {
 		t.Errorf("unexpected attribute filters: %+v", attributeFilters)
 	}
-	if otherFilters[0].Field != "id" || otherFilters[1].Field != "bridge-identifier" {
+	if otherFilters[0].Field != "id" || otherFilters[1].Field != "bridgeIdentifier" {
 		t.Errorf("unexpected other filters: %+v", otherFilters)
 	}
 }

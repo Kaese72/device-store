@@ -5,7 +5,7 @@ package restmodels
 // types.
 type AttributeStatistic struct {
 	Name     string `json:"name"`
-	NBoolean int    `json:"n-boolean"`
-	NText    int    `json:"n-text"`
-	NNumeric int    `json:"n-numeric"`
+	NBoolean int    `json:"nBoolean"`
+	NText    int    `json:"nText"`
+	NNumeric int    `json:"nNumeric"`
 }

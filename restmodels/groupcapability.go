@@ -4,7 +4,7 @@ import "time"
 
 type GroupCapability struct {
 	Name          string         `json:"name"`
-	ArgumentSpecs []ArgumentSpec `json:"argument-specs"`
+	ArgumentSpecs []ArgumentSpec `json:"argumentSpecs"`
 	Updated       time.Time      `json:"updated"`
 }
 

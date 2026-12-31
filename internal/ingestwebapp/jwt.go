@@ -13,13 +13,12 @@ import (
 
 type adapterIDContextKey struct{}
 
+// DeviceIngestJWTMiddleware requires the adapter token adapter-attendant
+// issues on every request. It wraps device-store-ingest's own router, so
+// nothing on the ingest port is reachable without one.
 func DeviceIngestJWTMiddleware(secret string) mux.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !strings.HasPrefix(r.URL.Path, "/device-ingest/") {
-				next.ServeHTTP(w, r)
-				return
-			}
 			authHeader := r.Header.Get("Authorization")
 			if !strings.HasPrefix(authHeader, "Bearer ") {
 				http.Error(w, "missing bearer token", http.StatusUnauthorized)

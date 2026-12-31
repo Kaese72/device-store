@@ -90,6 +90,7 @@ type Config struct {
 	Event            EventConfig            `json:"event" mapstructure:"event"`
 	PublicPort       int                    `json:"public-port" mapstructure:"public-port"`
 	InternalPort     int                    `json:"internal-port" mapstructure:"internal-port"`
+	IngestPort       int                    `json:"ingest-port" mapstructure:"ingest-port"`
 }
 
 func (conf Config) Validate() error {
@@ -151,6 +152,8 @@ func init() {
 	viper.SetDefault("public-port", 8080)
 	viper.BindEnv("internal-port")
 	viper.SetDefault("internal-port", 8081)
+	viper.BindEnv("ingest-port")
+	viper.SetDefault("ingest-port", 8082)
 
 	// Event
 	viper.BindEnv("event.device-updates")

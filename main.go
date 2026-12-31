@@ -78,57 +78,76 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Public router (device-store + device-ingest)
+	// Public router (device-store)
 	publicRouter := mux.NewRouter()
 	// API tokens are accepted (looked up in the authentication service) only
 	// when its internal URL is configured; use tokens always are.
-	authOptions := []usertoken.MiddlewareOption{usertoken.SkipPrefixes("/device-ingest/", "/device-store/openapi", "/device-store/docs")}
+	authOptions := []usertoken.MiddlewareOption{usertoken.SkipPrefixes("/service/device-store/openapi", "/service/device-store/docs")}
 	if config.Loaded.Auth.InternalURL != "" {
 		authOptions = append(authOptions, usertoken.AcceptAPITokens(usertoken.NewIntrospector(config.Loaded.Auth.InternalURL, config.Loaded.Auth.ServiceAccountTokenPath)))
 	}
 	publicRouter.Use(usertoken.NewMiddleware(pubKey, authOptions...))
-	publicRouter.Use(ingestwebapp.DeviceIngestJWTMiddleware(config.Loaded.DeviceIngest.JWTSecret))
 	publicHumaConfig := huma.DefaultConfig("device-store", "1.0.0")
-	publicHumaConfig.OpenAPIPath = "/device-store/openapi"
-	publicHumaConfig.DocsPath = "/device-store/docs"
+	publicHumaConfig.OpenAPIPath = "/service/device-store/openapi"
+	publicHumaConfig.DocsPath = "/service/device-store/docs"
 	publicAPI := humamux.New(publicRouter, publicHumaConfig)
 
-	huma.Get(publicAPI, "/device-store/v0/devices", restWebapp.GetDevices)
-	huma.Get(publicAPI, "/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.GetDevice)
-	huma.Delete(publicAPI, "/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.DeleteDevice)
-	huma.Patch(publicAPI, "/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.PatchDevice)
-	huma.Post(publicAPI, "/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}/capabilities/{capabilityID}", restWebapp.TriggerDeviceCapability)
+	huma.Get(publicAPI, "/service/device-store/v0/devices", restWebapp.GetDevices)
+	huma.Get(publicAPI, "/service/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.GetDevice)
+	huma.Delete(publicAPI, "/service/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.DeleteDevice)
+	huma.Patch(publicAPI, "/service/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.PatchDevice)
+	huma.Post(publicAPI, "/service/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}/capabilities/{capabilityId}", restWebapp.TriggerDeviceCapability)
 
 	sse.Register(publicAPI, huma.Operation{
 		OperationID: "device_updates",
 		Method:      http.MethodGet,
-		Path:        "/device-store/v0/devices/events",
+		Path:        "/service/device-store/v0/devices/events",
 		Summary:     "Server sent events for devices",
 	}, map[string]any{
 		"update": eventmodels.DeviceAttributeUpdate{},
 	}, restWebapp.StreamDeviceUpdates)
 
-	huma.Get(publicAPI, "/device-store/v0/audits/attributes", restWebapp.GetAttributeAudits)
-	huma.Get(publicAPI, "/device-store/v0/attributes/statistics", restWebapp.GetAttributeStatistics)
-	huma.Get(publicAPI, "/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}/capability-trigger-audits", restWebapp.GetDeviceCapabilityTriggerAudits)
+	huma.Get(publicAPI, "/service/device-store/v0/audits/attributes", restWebapp.GetAttributeAudits)
+	huma.Get(publicAPI, "/service/device-store/v0/attributes/statistics", restWebapp.GetAttributeStatistics)
+	huma.Get(publicAPI, "/service/device-store/v0/devices/{storeDeviceIdentifier:[0-9]+}/capability-trigger-audits", restWebapp.GetDeviceCapabilityTriggerAudits)
 
-	huma.Get(publicAPI, "/device-store/v0/groups", restWebapp.GetGroups)
-	huma.Get(publicAPI, "/device-store/v0/groups/search", restWebapp.SearchGroups)
-	huma.Get(publicAPI, "/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}", restWebapp.GetGroup)
-	huma.Delete(publicAPI, "/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}", restWebapp.DeleteGroup)
-	huma.Post(publicAPI, "/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}/capabilities/{capabilityID}", restWebapp.TriggerGroupCapability)
-	huma.Get(publicAPI, "/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}/capability-trigger-audits", restWebapp.GetGroupCapabilityTriggerAudits)
+	huma.Get(publicAPI, "/service/device-store/v0/groups", restWebapp.GetGroups)
+	huma.Get(publicAPI, "/service/device-store/v0/groups/search", restWebapp.SearchGroups)
+	huma.Get(publicAPI, "/service/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}", restWebapp.GetGroup)
+	huma.Delete(publicAPI, "/service/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}", restWebapp.DeleteGroup)
+	huma.Post(publicAPI, "/service/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}/capabilities/{capabilityId}", restWebapp.TriggerGroupCapability)
+	huma.Get(publicAPI, "/service/device-store/v0/groups/{storeGroupIdentifier:[0-9]+}/capability-trigger-audits", restWebapp.GetGroupCapabilityTriggerAudits)
 
-	huma.Post(publicAPI, "/device-ingest/v0/devices", ingestWebapp.PostDevice)
-	huma.Post(publicAPI, "/device-ingest/v0/groups", ingestWebapp.PostGroup)
+	// Ingest router (device-store-ingest) — adapters reporting their devices
+	// and groups, authenticated with the adapter token adapter-attendant
+	// issues. Its own port, never routed through the ingress.
+	ingestRouter := mux.NewRouter()
+	ingestRouter.Use(ingestwebapp.DeviceIngestJWTMiddleware(config.Loaded.DeviceIngest.JWTSecret))
+	ingestHumaConfig := huma.DefaultConfig("device-store-ingest", "1.0.0")
+	ingestHumaConfig.OpenAPIPath = "/service/device-store-ingest/openapi"
+	ingestHumaConfig.DocsPath = ""
+	ingestAPI := humamux.New(ingestRouter, ingestHumaConfig)
+
+	huma.Post(ingestAPI, "/service/device-store-ingest/v0/devices", ingestWebapp.PostDevice)
+	huma.Post(ingestAPI, "/service/device-store-ingest/v0/groups", ingestWebapp.PostGroup)
 
 	// Internal router (device-store-internal) — no auth, restrict via NetworkPolicy
 	internalRouter := mux.NewRouter()
-	internalAPI := humamux.New(internalRouter, huma.DefaultConfig("device-store-internal", "1.0.0"))
+	internalHumaConfig := huma.DefaultConfig("device-store-internal", "1.0.0")
+	internalHumaConfig.OpenAPIPath = "/service/device-store-internal/openapi"
+	internalHumaConfig.DocsPath = ""
+	internalAPI := humamux.New(internalRouter, internalHumaConfig)
 
-	huma.Get(internalAPI, "/device-store-internal/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.GetDevice)
-	huma.Post(internalAPI, "/device-store-internal/v0/devices/{storeDeviceIdentifier:[0-9]+}/capabilities/{capabilityID}", restWebapp.TriggerDeviceCapability)
-	huma.Post(internalAPI, "/device-store-internal/v0/groups/{storeGroupIdentifier:[0-9]+}/capabilities/{capabilityID}", restWebapp.TriggerGroupCapability)
+	huma.Get(internalAPI, "/service/device-store-internal/v0/devices/{storeDeviceIdentifier:[0-9]+}", restWebapp.GetDevice)
+	huma.Post(internalAPI, "/service/device-store-internal/v0/devices/{storeDeviceIdentifier:[0-9]+}/capabilities/{capabilityId}", restWebapp.TriggerDeviceCapability)
+	huma.Post(internalAPI, "/service/device-store-internal/v0/groups/{storeGroupIdentifier:[0-9]+}/capabilities/{capabilityId}", restWebapp.TriggerGroupCapability)
+
+	go func() {
+		if err := http.ListenAndServe(fmt.Sprintf(":%d", config.Loaded.IngestPort), telemetry.Router(ingestRouter)); err != nil {
+			logging.Error(err.Error(), context.TODO())
+			os.Exit(1)
+		}
+	}()
 
 	go func() {
 		if err := http.ListenAndServe(fmt.Sprintf(":%d", config.Loaded.InternalPort), telemetry.Router(internalRouter)); err != nil {
